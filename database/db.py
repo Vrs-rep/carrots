@@ -96,12 +96,26 @@ def create_tables():
     )
     ''')
     
-    # Insert default categories if not exist
-    cursor.execute("INSERT OR IGNORE INTO item_categories (name, description) VALUES ('Gold Jewelry', 'Gold jewelry items')")
-    cursor.execute("INSERT OR IGNORE INTO item_categories (name, description) VALUES ('Diamond Jewelry', 'Diamond jewelry items')")
-    cursor.execute("INSERT OR IGNORE INTO item_categories (name, description) VALUES ('Gold Coins', 'Gold coins and bars')")
-    cursor.execute("INSERT OR IGNORE INTO item_categories (name, description) VALUES ('Loose Diamonds', 'Loose diamond stones')")
-    cursor.execute("INSERT OR IGNORE INTO item_categories (name, description) VALUES ('Silver Items', 'Silver jewelry and articles')")
+    # Insert default categories with proper material_id linking
+    # First get the material IDs
+    cursor.execute("SELECT id FROM materials WHERE name = 'Gold' LIMIT 1")
+    gold_id_row = cursor.fetchone()
+    gold_id = gold_id_row[0] if gold_id_row else None
+    
+    cursor.execute("SELECT id FROM materials WHERE name = 'Diamond' LIMIT 1")
+    diamond_id_row = cursor.fetchone()
+    diamond_id = diamond_id_row[0] if diamond_id_row else None
+    
+    cursor.execute("SELECT id FROM materials WHERE name = 'Silver' LIMIT 1")
+    silver_id_row = cursor.fetchone()
+    silver_id = silver_id_row[0] if silver_id_row else None
+    
+    # Insert default categories with material_id
+    cursor.execute("INSERT OR IGNORE INTO item_categories (name, material_id, description) VALUES ('Gold Jewelry', ?, 'Gold jewelry items')", (gold_id,))
+    cursor.execute("INSERT OR IGNORE INTO item_categories (name, material_id, description) VALUES ('Diamond Jewelry', ?, 'Diamond jewelry items')", (diamond_id,))
+    cursor.execute("INSERT OR IGNORE INTO item_categories (name, material_id, description) VALUES ('Gold Coins', ?, 'Gold coins and bars')", (gold_id,))
+    cursor.execute("INSERT OR IGNORE INTO item_categories (name, material_id, description) VALUES ('Loose Diamonds', ?, 'Loose diamond stones')", (diamond_id,))
+    cursor.execute("INSERT OR IGNORE INTO item_categories (name, material_id, description) VALUES ('Silver Items', ?, 'Silver jewelry and articles')", (silver_id,))
     
     # Items table - Enhanced for gold and diamond
     cursor.execute('''
@@ -522,6 +536,29 @@ def run_migrations(cursor):
     
     # Item categories migrations
     add_column_if_not_exists('item_categories', 'material_id', 'INTEGER')
+    
+    # Fix existing categories with missing material_id
+    try:
+        cursor.execute("SELECT id FROM materials WHERE name = 'Gold' LIMIT 1")
+        gold_row = cursor.fetchone()
+        gold_id = gold_row[0] if gold_row else None
+        
+        cursor.execute("SELECT id FROM materials WHERE name = 'Diamond' LIMIT 1")
+        diamond_row = cursor.fetchone()
+        diamond_id = diamond_row[0] if diamond_row else None
+        
+        cursor.execute("SELECT id FROM materials WHERE name = 'Silver' LIMIT 1")
+        silver_row = cursor.fetchone()
+        silver_id = silver_row[0] if silver_row else None
+        
+        if gold_id:
+            cursor.execute("UPDATE item_categories SET material_id = ? WHERE name IN ('Gold Jewelry', 'Gold Coins') AND material_id IS NULL", (gold_id,))
+        if diamond_id:
+            cursor.execute("UPDATE item_categories SET material_id = ? WHERE name IN ('Diamond Jewelry', 'Loose Diamonds') AND material_id IS NULL", (diamond_id,))
+        if silver_id:
+            cursor.execute("UPDATE item_categories SET material_id = ? WHERE name = 'Silver Items' AND material_id IS NULL", (silver_id,))
+    except:
+        pass
     
     # Stock movements migrations
     add_column_if_not_exists('stock_movements', 'weight_change', 'REAL DEFAULT 0')

@@ -86,7 +86,7 @@ def show_stock_report(parent, from_date, to_date):
         total_value += row[7] or 0
     
     scrollbar = ttk.Scrollbar(report_frame, orient=tk.VERTICAL, command=tree.yview)
-    tree.configure(yscroll=scrollbar.set)
+    tree.configure(yscrollcommand=scrollbar.set)
     tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
     scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
     
@@ -137,7 +137,7 @@ def show_sales_report(parent, from_date, to_date):
             total_outstanding += row[6] or 0
     
     scrollbar = ttk.Scrollbar(report_frame, orient=tk.VERTICAL, command=tree.yview)
-    tree.configure(yscroll=scrollbar.set)
+    tree.configure(yscrollcommand=scrollbar.set)
     tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
     scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
     
@@ -188,7 +188,7 @@ def show_purchase_report(parent, from_date, to_date):
             total_outstanding += row[6] or 0
     
     scrollbar = ttk.Scrollbar(report_frame, orient=tk.VERTICAL, command=tree.yview)
-    tree.configure(yscroll=scrollbar.set)
+    tree.configure(yscrollcommand=scrollbar.set)
     tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
     scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
     
@@ -237,7 +237,7 @@ def show_customer_report(parent):
         total_business += row[7] or 0
     
     scrollbar = ttk.Scrollbar(report_frame, orient=tk.VERTICAL, command=tree.yview)
-    tree.configure(yscroll=scrollbar.set)
+    tree.configure(yscrollcommand=scrollbar.set)
     tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
     scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
     
@@ -289,7 +289,7 @@ def show_daily_summary(parent, from_date, to_date):
         total_purchases += row[2] or 0
     
     scrollbar = ttk.Scrollbar(report_frame, orient=tk.VERTICAL, command=tree.yview)
-    tree.configure(yscroll=scrollbar.set)
+    tree.configure(yscrollcommand=scrollbar.set)
     tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
     scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
     

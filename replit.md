@@ -22,8 +22,12 @@ Version 2.0.0 - Multi-material support (Gold and Diamond)
 - Added auto-customer creation when creating bills
 - Added employee selection to all billing transactions
 - Enhanced stock management with manual adjustment feature
-- Updated dashboard with gold/diamond stock statistics
+- Updated dashboard with gold/diamond stock statistics and employee sales leaderboard
 - Added diamond rate management alongside gold rates
+- Enhanced billing with customer details capture and auto-fill
+- Revamped billing display with detailed item grid and totals section
+- Fixed category table errors and calculation issues
+- Polished UI/UX with consistent ttk clam theme and professional dark navigation sidebar
 
 ## Project Architecture
 

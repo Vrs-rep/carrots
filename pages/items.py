@@ -66,7 +66,7 @@ def items_page(parent):
         items_tree.heading(col, text=col, command=lambda c=col: sort_column(items_tree, c, False))
     
     scrollbar_y = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=items_tree.yview)
-    items_tree.configure(yscroll=scrollbar_y.set)
+    items_tree.configure(yscrollcommand=scrollbar_y.set)
     
     items_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
     scrollbar_y.pack(side=tk.RIGHT, fill=tk.Y)

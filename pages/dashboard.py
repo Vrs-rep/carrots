@@ -40,13 +40,13 @@ def dashboard_page(parent):
     title_frame = ttk.Frame(scrollable_frame)
     title_frame.pack(fill=tk.X, padx=20, pady=10)
     
-    title_label = ttk.Label(title_frame, text="Dashboard - Gold & Diamond", font=("Segoe UI", 20, "bold"))
+    title_label = ttk.Label(title_frame, text="Dashboard - MT GOLD LAND", font=("Segoe UI", 20, "bold"))
     title_label.pack(side=tk.LEFT)
     
     date_label = ttk.Label(title_frame, text=datetime.now().strftime("%A, %d %B %Y"), font=("Segoe UI", 11))
     date_label.pack(side=tk.RIGHT, padx=20)
     
-    refresh_btn = ttk.Button(title_frame, text="Refresh", command=lambda: dashboard_page(parent))
+    refresh_btn = ttk.Button(title_frame, text="🔄 Refresh", command=lambda: dashboard_page(parent))
     refresh_btn.pack(side=tk.RIGHT, padx=5)
     
     today = datetime.now().date()
@@ -80,7 +80,7 @@ def dashboard_page(parent):
     gold_rate_22k = current_rate[0][0] if current_rate else 0
     
     gold_stock = fetch_query("""
-        SELECT COALESCE(SUM(i.quantity * i.price), 0), COALESCE(SUM(i.weight_in_gm), 0)
+        SELECT COALESCE(SUM(i.quantity * i.price), 0), COALESCE(SUM(i.weight_in_gm * i.quantity), 0)
         FROM items i
         JOIN materials m ON i.material_id = m.id
         WHERE i.is_active = 1 AND m.name = 'Gold'
@@ -89,7 +89,7 @@ def dashboard_page(parent):
     gold_weight = gold_stock[0][1] if gold_stock else 0
     
     diamond_stock = fetch_query("""
-        SELECT COALESCE(SUM(i.quantity * i.price), 0), COALESCE(SUM(i.diamond_carat), 0)
+        SELECT COALESCE(SUM(i.quantity * i.price), 0), COALESCE(SUM(i.diamond_carat * i.quantity), 0)
         FROM items i
         JOIN materials m ON i.material_id = m.id
         WHERE i.is_active = 1 AND m.name = 'Diamond'
@@ -157,6 +157,19 @@ def dashboard_page(parent):
     right_chart.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=5)
     
     create_material_pie_chart(right_chart)
+    
+    leaderboard_frame = ttk.Frame(scrollable_frame)
+    leaderboard_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
+    
+    employee_leaderboard = ttk.LabelFrame(leaderboard_frame, text="🏆 Employee Sales Leaderboard", padding=10)
+    employee_leaderboard.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=5)
+    
+    create_employee_leaderboard(employee_leaderboard)
+    
+    top_items_frame = ttk.LabelFrame(leaderboard_frame, text="📊 Top Selling Items", padding=10)
+    top_items_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=5)
+    
+    create_top_items_table(top_items_frame)
     
     bottom_frame = ttk.Frame(scrollable_frame)
     bottom_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
@@ -258,8 +271,8 @@ def create_material_pie_chart(parent):
     fig = Figure(figsize=(4, 3), dpi=100)
     ax = fig.add_subplot(111)
     
-    wedges, texts, autotexts = ax.pie(sizes, labels=labels, colors=colors[:len(sizes)], 
-                                       autopct='%1.1f%%', startangle=90)
+    ax.pie(sizes, labels=labels, colors=colors[:len(sizes)], 
+           autopct='%1.1f%%', startangle=90)
     ax.axis('equal')
     fig.patch.set_facecolor('#f8f9fa')
     fig.tight_layout()
@@ -267,6 +280,93 @@ def create_material_pie_chart(parent):
     canvas = FigureCanvasTkAgg(fig, master=parent)
     canvas.draw()
     canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+def create_employee_leaderboard(parent):
+    today = datetime.now().date()
+    first_day_of_month = today.replace(day=1)
+    
+    employee_sales = fetch_query("""
+        SELECT e.name, 
+               COUNT(b.id) as bill_count,
+               COALESCE(SUM(b.total_amount), 0) as total_sales,
+               COALESCE(SUM(CASE WHEN DATE(b.bill_date) = ? THEN b.total_amount ELSE 0 END), 0) as today_sales
+        FROM employees e
+        LEFT JOIN bills b ON e.id = b.employee_id AND b.bill_type = 'Sales' AND b.status != 'Cancelled'
+                           AND DATE(b.bill_date) >= ?
+        WHERE e.status = 'Active'
+        GROUP BY e.id, e.name
+        ORDER BY total_sales DESC
+        LIMIT 10
+    """, (today, first_day_of_month))
+    
+    columns = ('Rank', 'Employee', 'Bills', 'Today', 'Month Total')
+    tree = ttk.Treeview(parent, columns=columns, height=6, show='headings')
+    
+    tree.column('Rank', width=50, anchor='center')
+    tree.column('Employee', width=120, anchor='w')
+    tree.column('Bills', width=50, anchor='center')
+    tree.column('Today', width=90, anchor='e')
+    tree.column('Month Total', width=100, anchor='e')
+    
+    for col in columns:
+        tree.heading(col, text=col)
+    
+    medals = ['🥇', '🥈', '🥉']
+    
+    for idx, emp in enumerate(employee_sales):
+        rank = medals[idx] if idx < 3 else str(idx + 1)
+        tree.insert('', 'end', values=(
+            rank,
+            emp[0],
+            emp[1],
+            f"₹{emp[3]:,.0f}",
+            f"₹{emp[2]:,.0f}"
+        ))
+    
+    if not employee_sales:
+        tree.insert('', 'end', values=('', 'No sales data', '', '', ''))
+    
+    tree.pack(fill=tk.BOTH, expand=True)
+
+def create_top_items_table(parent):
+    top_items = fetch_query("""
+        SELECT i.name, COALESCE(m.name, 'N/A') as material,
+               COALESCE(SUM(bi.quantity), 0) as qty_sold,
+               COALESCE(SUM(bi.line_total), 0) as revenue
+        FROM bill_items bi
+        JOIN items i ON bi.item_id = i.id
+        LEFT JOIN materials m ON i.material_id = m.id
+        JOIN bills b ON bi.bill_id = b.id
+        WHERE b.bill_type = 'Sales' AND b.status != 'Cancelled'
+              AND DATE(b.bill_date) >= DATE('now', '-30 days')
+        GROUP BY i.id, i.name, m.name
+        ORDER BY revenue DESC
+        LIMIT 8
+    """)
+    
+    columns = ('Item', 'Material', 'Qty', 'Revenue')
+    tree = ttk.Treeview(parent, columns=columns, height=6, show='headings')
+    
+    tree.column('Item', width=140, anchor='w')
+    tree.column('Material', width=70, anchor='center')
+    tree.column('Qty', width=50, anchor='center')
+    tree.column('Revenue', width=90, anchor='e')
+    
+    for col in columns:
+        tree.heading(col, text=col)
+    
+    for item in top_items:
+        tree.insert('', 'end', values=(
+            item[0][:20] + '...' if len(item[0]) > 20 else item[0],
+            item[1],
+            int(item[2]),
+            f"₹{item[3]:,.0f}"
+        ))
+    
+    if not top_items:
+        tree.insert('', 'end', values=('No sales data', '', '', ''))
+    
+    tree.pack(fill=tk.BOTH, expand=True)
 
 def create_recent_sales_table(parent):
     columns = ('Bill #', 'Customer', 'Amount', 'Date')
@@ -280,7 +380,7 @@ def create_recent_sales_table(parent):
         SELECT b.bill_number, COALESCE(c.name, 'Walk-in'), b.total_amount, b.bill_date
         FROM bills b
         LEFT JOIN customers c ON b.customer_id = c.id
-        WHERE b.bill_type = 'Sales'
+        WHERE b.bill_type = 'Sales' AND b.status != 'Cancelled'
         ORDER BY b.date_created DESC
         LIMIT 5
     """)
@@ -310,7 +410,7 @@ def create_pending_orders_table(parent):
     today = datetime.now().date()
     for order in pending_orders:
         is_overdue = order[3] and str(order[3]) < str(today)
-        delivery_text = str(order[3]) + (' (!)' if is_overdue else '') if order[3] else 'N/A'
+        delivery_text = str(order[3]) + (' ⚠️' if is_overdue else '') if order[3] else 'N/A'
         tree.insert('', 'end', values=(order[0], order[1], order[2], delivery_text))
     
     tree.pack(fill=tk.BOTH, expand=True)
